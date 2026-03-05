@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3 align-items-center">
+  <div class="col">
+    <h4 class="mb-0"><i class="bi bi-speedometer2 me-2"></i>Dashboard de inventario</h4>
+    {% if last_run %}
+    <small class="text-muted">
+      Último análisis: {{ last_run.started_at.strftime('%d/%m/%Y %H:%M') }}
+      — por {{ last_run.triggered_by }}
+    </small>
+    {% else %}
+    <small class="text-muted">Aún no se ha realizado ningún análisis.
+      Pulsa <strong>Sincronizar ahora</strong> para empezar.</small>
+    {% endif %}
+  </div>
+  {% if active_disc > 0 %}
+  <div class="col-auto">
+    <a href="/discrepancies" class="btn btn-danger btn-sm">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>
+      {{ active_disc }} discrepancia{{ 's' if active_disc != 1 }} activa{{ 's' if active_disc != 1 }}
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Tarjetas de estado por fuente -->
+<div class="row g-3 mb-4">
+  {% set source_info = [
+    ('shopify', 'Shopify',          'bi-bag-check',   '#96bf48'),
+    ('holded',  'Holded (ERP)',      'bi-building',    '#0099cc'),
+    ('gsheets', 'Hoja de cálculo',   'bi-file-spreadsheet', '#34a853'),
+  ] %}
+  {% for src, label, icon, color in source_info %}
+  {% set s = source_stats[src] %}
+  <div class="col-md-4">
+    <div class="card source-card {{ src }} h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center mb-2">
+          <i class="bi {{ icon }} fs-4 me-2" style="color:{{ color }}"></i>
+          <h6 class="card-title mb-0">{{ label }}</h6>
+          <div class="ms-auto">
+            {% if s.ok is none %}
+              <span class="badge bg-secondary">Sin datos</span>
+            {% elif s.ok %}
+              <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>OK</span>
+            {% else %}
+              <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Error</span>
+            {% endif %}
+          </div>
+        </div>
+        {% if s.ok %}
+        <div class="row text-center">
+          <div class="col">
+            <div class="fs-4 fw-bold">{{ s.n_products }}</div>
+            <small class="text-muted">productos</small>
+          </div>
+          <div class="col">
+            <div class="fs-4 fw-bold">{{ s.total_qty | int }}</div>
+            <small class="text-muted">uds. totales</small>
+          </div>
+        </div>
+        {% elif s.ok == false %}
+        <div class="alert alert-danger py-1 mb-0 mt-2" style="font-size:.8rem">
+          <i class="bi bi-exclamation-circle me-1"></i>{{ s.error or 'Error desconocido' }}
+        </div>
+        {% else %}
+        <p class="text-muted mb-0 mt-2" style="font-size:.85rem">
+          Configura las credenciales en el archivo <code>.env</code> para activar esta fuente.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Resumen de estado -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card text-center border-0 bg-white shadow-sm">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold {% if active_disc > 0 %}text-danger{% else %}text-success{% endif %}">
+          {{ active_disc }}
+        </div>
+        <small class="text-muted">Discrepancias activas</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center border-0 bg-white shadow-sm">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold text-primary">
+          {{ last_run.products_found if last_run else '—' }}
+        </div>
+        <small class="text-muted">Productos analizados</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center border-0 bg-white shadow-sm">
+      <div class="card-body py-3">
+        <div class="fs-2 fw-bold text-secondary">
+          {{ last_run.discrepancies_resolved if last_run else '—' }}
+        </div>
+        <small class="text-muted">Resueltas en último análisis</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Historial reciente de análisis -->
+{% if recent_runs %}
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-semibold">
+    <i class="bi bi-clock-history me-2"></i>Últimos análisis
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th><th>Estado</th><th>Productos</th>
+          <th>Discrepancias</th><th>Resueltas</th><th>Disparado por</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in recent_runs %}
+        <tr>
+          <td>{{ run.started_at.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td>
+            {% if run.status.value == 'success' %}
+              <span class="badge bg-success">OK</span>
+            {% elif run.status.value == 'partial' %}
+              <span class="badge bg-warning text-dark">Parcial</span>
+            {% else %}
+              <span class="badge bg-danger">Error</span>
+            {% endif %}
+          </td>
+          <td>{{ run.products_found }}</td>
+          <td>
+            {% if run.discrepancies_found > 0 %}
+              <span class="text-danger fw-semibold">{{ run.discrepancies_found }}</span>
+            {% else %}0{% endif %}
+          </td>
+          <td>{{ run.discrepancies_resolved }}</td>
+          <td><small class="text-muted">{{ run.triggered_by }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white text-end">
+    <a href="/history" class="btn btn-sm btn-outline-secondary">Ver historial completo</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

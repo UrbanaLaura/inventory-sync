@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Historial{% endblock %}
+
+{% block content %}
+<h4 class="mb-4"><i class="bi bi-clock-history me-2"></i>Historial de análisis</h4>
+
+{% if runs %}
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-dark">
+          <tr>
+            <th>#</th>
+            <th>Inicio</th>
+            <th>Fin</th>
+            <th>Estado</th>
+            <th class="text-center">Shopify</th>
+            <th class="text-center">Holded</th>
+            <th class="text-center">Hoja</th>
+            <th class="text-center">Productos</th>
+            <th class="text-center">Discrepancias</th>
+            <th class="text-center">Resueltas</th>
+            <th>Disparado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for run in runs %}
+          <tr>
+            <td><small class="text-muted">{{ run.id }}</small></td>
+            <td><small>{{ run.started_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
+            <td>
+              <small>
+                {% if run.finished_at %}
+                  {{ run.finished_at.strftime('%H:%M:%S') }}
+                  <span class="text-muted">
+                    ({{ ((run.finished_at - run.started_at).total_seconds()) | int }}s)
+                  </span>
+                {% else %}
+                  <span class="text-warning">En curso…</span>
+                {% endif %}
+              </small>
+            </td>
+            <td>
+              {% if run.status %}
+                {% if run.status.value == 'success' %}
+                  <span class="badge bg-success">Completo</span>
+                {% elif run.status.value == 'partial' %}
+                  <span class="badge bg-warning text-dark">Parcial</span>
+                {% else %}
+                  <span class="badge bg-danger">Error</span>
+                {% endif %}
+              {% else %}
+                <span class="badge bg-secondary">—</span>
+              {% endif %}
+            </td>
+            <!-- Shopify -->
+            <td class="text-center">
+              {% if run.shopify_ok is none %}
+                <span class="text-muted">—</span>
+              {% elif run.shopify_ok %}
+                <i class="bi bi-check-circle-fill text-success"></i>
+              {% else %}
+                <i class="bi bi-x-circle-fill text-danger"
+                   title="{{ run.shopify_error }}"></i>
+              {% endif %}
+            </td>
+            <!-- Holded -->
+            <td class="text-center">
+              {% if run.holded_ok is none %}
+                <span class="text-muted">—</span>
+              {% elif run.holded_ok %}
+                <i class="bi bi-check-circle-fill text-success"></i>
+              {% else %}
+                <i class="bi bi-x-circle-fill text-danger"
+                   title="{{ run.holded_error }}"></i>
+              {% endif %}
+            </td>
+            <!-- Google Sheets -->
+            <td class="text-center">
+              {% if run.gsheets_ok is none %}
+                <span class="text-muted">—</span>
+              {% elif run.gsheets_ok %}
+                <i class="bi bi-check-circle-fill text-success"></i>
+              {% else %}
+                <i class="bi bi-x-circle-fill text-danger"
+                   title="{{ run.gsheets_error }}"></i>
+              {% endif %}
+            </td>
+            <td class="text-center">{{ run.products_found or '—' }}</td>
+            <td class="text-center">
+              {% if run.discrepancies_found %}
+                <span class="fw-semibold text-danger">{{ run.discrepancies_found }}</span>
+              {% else %}
+                <span class="text-success">0</span>
+              {% endif %}
+            </td>
+            <td class="text-center">{{ run.discrepancies_resolved or 0 }}</td>
+            <td><small class="text-muted">{{ run.triggered_by }}</small></td>
+          </tr>
+          {% if not run.shopify_ok and run.shopify_error %}
+          <tr class="table-danger">
+            <td colspan="11">
+              <small><strong>Error Shopify:</strong> {{ run.shopify_error }}</small>
+            </td>
+          </tr>
+          {% endif %}
+          {% if not run.holded_ok and run.holded_error %}
+          <tr class="table-danger">
+            <td colspan="11">
+              <small><strong>Error Holded:</strong> {{ run.holded_error }}</small>
+            </td>
+          </tr>
+          {% endif %}
+          {% if not run.gsheets_ok and run.gsheets_error %}
+          <tr class="table-danger">
+            <td colspan="11">
+              <small><strong>Error Hoja:</strong> {{ run.gsheets_error }}</small>
+            </td>
+          </tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Paginación -->
+{% if pages > 1 %}
+<nav class="mt-3">
+  <ul class="pagination pagination-sm justify-content-center">
+    {% for p in range(1, pages + 1) %}
+    <li class="page-item {% if p == page %}active{% endif %}">
+      <a class="page-link" href="?page={{ p }}">{{ p }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="text-center py-5 text-muted">
+  <i class="bi bi-clock fs-1"></i>
+  <p class="mt-3">Aún no se ha realizado ningún análisis.</p>
+</div>
+{% endif %}
+{% endblock %}

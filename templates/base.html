@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Inventario{% endblock %} — Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; }
+    .navbar-brand { font-weight: 700; letter-spacing: .5px; }
+    .source-card { border-top: 4px solid; }
+    .source-card.shopify { border-color: #96bf48; }
+    .source-card.holded  { border-color: #0099cc; }
+    .source-card.gsheets { border-color: #34a853; }
+    .badge-delta-high   { background: #dc3545; }
+    .badge-delta-medium { background: #fd7e14; }
+    .badge-delta-low    { background: #ffc107; color: #333; }
+    .recommendation-text { font-size: .85rem; color: #555; }
+    .table-hover tbody tr:hover { background: #e9f3ff; cursor: default; }
+    .nav-link.active { font-weight: 600; }
+    footer { font-size: .8rem; color: #999; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/">
+      <i class="bi bi-box-seam me-2"></i>Inventario
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navMenu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMenu">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item">
+          <a class="nav-link {% if request.url.path == '/' %}active{% endif %}"
+             href="/">
+            <i class="bi bi-speedometer2 me-1"></i>Dashboard
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/discrepancies' in request.url.path %}active{% endif %}"
+             href="/discrepancies">
+            <i class="bi bi-exclamation-triangle me-1"></i>Discrepancias
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/history' in request.url.path %}active{% endif %}"
+             href="/history">
+            <i class="bi bi-clock-history me-1"></i>Historial
+          </a>
+        </li>
+      </ul>
+      <button class="btn btn-outline-light btn-sm" id="syncBtn" onclick="runSync()">
+        <i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid px-4">
+  {% block content %}{% endblock %}
+</div>
+
+<footer class="text-center py-3 mt-5">
+  Dashboard de inventario — Solo lectura
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+async function runSync() {
+  const btn = document.getElementById('syncBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Analizando...';
+  try {
+    const resp = await fetch('/sync', { method: 'POST' });
+    const data = await resp.json();
+    const msg  = `Análisis completado. Productos: ${data.products_found} | Discrepancias: ${data.discrepancies_found}`;
+    showToast(msg, data.status === 'failed' ? 'danger' : 'success');
+    setTimeout(() => location.reload(), 1500);
+  } catch(e) {
+    showToast('Error al conectar con el servidor', 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Sincronizar ahora';
+  }
+}
+
+function showToast(msg, type='success') {
+  const container = document.getElementById('toastContainer') || createToastContainer();
+  const id = 'toast-' + Date.now();
+  container.insertAdjacentHTML('beforeend', `
+    <div id="${id}" class="toast align-items-center text-bg-${type} border-0" role="alert">
+      <div class="d-flex">
+        <div class="toast-body">${msg}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                data-bs-dismiss="toast"></button>
+      </div>
+    </div>`);
+  const el = document.getElementById(id);
+  new bootstrap.Toast(el, { delay: 4000 }).show();
+}
+
+function createToastContainer() {
+  document.body.insertAdjacentHTML('beforeend',
+    '<div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3"></div>');
+  return document.getElementById('toastContainer');
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

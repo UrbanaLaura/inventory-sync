@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}{{ product.sku }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="/discrepancies">Discrepancias</a></li>
+    <li class="breadcrumb-item active">{{ product.sku }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex align-items-start mb-4">
+  <div>
+    <h4 class="mb-0">{{ product.sku }}</h4>
+    {% if product.name %}
+    <p class="text-muted mb-0">{{ product.name }}</p>
+    {% endif %}
+  </div>
+  {% if active_discs %}
+  <span class="badge bg-danger ms-3 mt-1 fs-6">
+    {{ active_discs | length }} discrepancia{{ 's' if active_discs|length != 1 }}
+  </span>
+  {% else %}
+  <span class="badge bg-success ms-3 mt-1 fs-6">Sincronizado</span>
+  {% endif %}
+</div>
+
+<!-- Stock actual por fuente -->
+<div class="row g-3 mb-4">
+  {% set source_info = [
+    ('shopify', 'Shopify',        'bi-bag-check',        '#96bf48'),
+    ('holded',  'Holded (ERP)',   'bi-building',         '#0099cc'),
+    ('gsheets', 'Hoja de cálculo','bi-file-spreadsheet', '#34a853'),
+  ] %}
+  {% for src, label, icon, color in source_info %}
+  {% set qty = current_stock.get(src) %}
+  <div class="col-sm-4">
+    <div class="card text-center source-card {{ src }}">
+      <div class="card-body py-3">
+        <i class="bi {{ icon }} fs-4 me-1" style="color:{{ color }}"></i>
+        <div class="fw-semibold">{{ label }}</div>
+        {% if qty is not none %}
+          <div class="fs-1 fw-bold">{{ qty | int }}</div>
+          <small class="text-muted">unidades</small>
+        {% else %}
+          <div class="fs-5 text-danger mt-2">
+            <i class="bi bi-slash-circle me-1"></i>Sin datos
+          </div>
+          <small class="text-muted">Fuente no disponible o SKU ausente</small>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Discrepancias activas con recomendaciones -->
+{% if active_discs %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-danger text-white fw-semibold">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>Discrepancias activas
+  </div>
+  <div class="card-body">
+    {% for disc in active_discs %}
+    <div class="border rounded p-3 mb-3 {% if not loop.last %}border-bottom{% endif %}">
+      <div class="d-flex align-items-center mb-2">
+        <span class="badge bg-secondary me-2">
+          {{ source_labels.get(disc.source_a.value, disc.source_a.value) }}
+        </span>
+        <strong>
+          {% if disc.qty_a == -1 %}Ausente{% else %}{{ disc.qty_a | int }} uds{% endif %}
+        </strong>
+        <i class="bi bi-arrow-left-right mx-3 text-muted"></i>
+        <span class="badge bg-secondary me-2">
+          {{ source_labels.get(disc.source_b.value, disc.source_b.value) }}
+        </span>
+        <strong>
+          {% if disc.qty_b == -1 %}Ausente{% else %}{{ disc.qty_b | int }} uds{% endif %}
+        </strong>
+        <span class="ms-auto badge
+          {% if disc.delta >= 9999 %}bg-danger
+          {% elif disc.delta > 10 %}bg-danger
+          {% elif disc.delta > 3 %}bg-warning text-dark
+          {% else %}bg-info text-dark{% endif %}">
+          {% if disc.delta >= 9999 %}Ausente{% else %}Δ {{ disc.delta | int }}{% endif %}
+        </span>
+      </div>
+      {% if disc.recommendation %}
+      <div class="alert alert-warning py-2 mb-0">
+        <i class="bi bi-lightbulb me-2 text-warning"></i>
+        <span class="recommendation-text">{{ disc.recommendation }}</span>
+      </div>
+      {% endif %}
+      <small class="text-muted d-block mt-2">
+        Primera detección: {{ disc.first_seen.strftime('%d/%m/%Y %H:%M') }}
+        — Última vez: {{ disc.last_seen.strftime('%d/%m/%Y %H:%M') }}
+      </small>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Historial de stock por fuente -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-semibold">
+    <i class="bi bi-graph-up me-2"></i>Historial de stock (últimos 30 registros por fuente)
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Fecha y hora</th>
+            <th class="text-center" style="color:#96bf48">
+              <i class="bi bi-bag-check me-1"></i>Shopify
+            </th>
+            <th class="text-center" style="color:#0099cc">
+              <i class="bi bi-building me-1"></i>Holded
+            </th>
+            <th class="text-center" style="color:#34a853">
+              <i class="bi bi-file-spreadsheet me-1"></i>Hoja
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {% set max_rows = [
+            history['shopify'] | length,
+            history['holded']  | length,
+            history['gsheets'] | length,
+          ] | max %}
+          {% for i in range(max_rows) %}
+          {% set sh = history['shopify'][i] if i < history['shopify']|length else none %}
+          {% set ho = history['holded'][i]  if i < history['holded']|length  else none %}
+          {% set gs = history['gsheets'][i] if i < history['gsheets']|length else none %}
+          {% set ts = (sh or ho or gs).captured_at %}
+          <tr>
+            <td><small>{{ ts.strftime('%d/%m/%Y %H:%M') }}</small></td>
+            <td class="text-center">
+              {{ sh.quantity | int if sh else '—' }}
+            </td>
+            <td class="text-center">
+              {{ ho.quantity | int if ho else '—' }}
+            </td>
+            <td class="text-center">
+              {{ gs.quantity | int if gs else '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+          {% if max_rows == 0 %}
+          <tr>
+            <td colspan="4" class="text-center text-muted py-4">
+              Sin historial de stock para este producto.
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

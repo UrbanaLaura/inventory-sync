@@ -1,0 +1,20 @@
+# Entorno virtual
+.venv/
+
+# Variables de entorno (contiene credenciales)
+.env
+
+# Base de datos local
+inventory.db
+
+# Credenciales de Google Cloud
+credentials.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# macOS
+.DS_Store
